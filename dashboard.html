@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f7fb">
   <title>Yêu cầu tư vấn · Bảng điều khiển</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       color-scheme: light;
@@ -58,7 +59,7 @@
       box-shadow: 0 5px 12px rgba(66, 99, 235, .22);
     }
     .demo-chip {
-      color: var(--blue-dark); background: var(--blue-soft); border-radius: 99px;
+      color: var(--green); background: var(--green-soft); border-radius: 99px;
       padding: 5px 10px; font-size: 12px; font-weight: 700;
     }
     main { width: min(100%, 1228px); margin: 0 auto; padding: clamp(24px, 4vw, 42px) clamp(16px, 3vw, 24px) 60px; }
@@ -120,6 +121,7 @@
     .status-new { color: #a56a11; background: var(--amber-soft); }
     .status-progress { color: var(--blue-dark); background: var(--blue-soft); }
     .status-done { color: var(--green); background: var(--green-soft); }
+    .status-cancelled { color: var(--red); background: var(--red-soft); }
     .date-cell { color: #697790; font-size: 13px; white-space: nowrap; }
     .row-actions { display: flex; justify-content: flex-end; gap: 7px; }
     .row-actions button { min-width: 34px; min-height: 34px; padding: 5px; }
@@ -301,7 +303,7 @@
 <body>
   <header class="topbar">
     <div class="brand"><span class="brand-mark" aria-hidden="true">✦</span><span>Góc Tư Vấn</span></div>
-    <span class="demo-chip">BẢN DEMO HỌC TẬP</span>
+    <span class="demo-chip">● Kết nối Supabase Cloud</span>
   </header>
 
   <main>
@@ -330,17 +332,17 @@
         </label>
       </div>
       <div id="list-content" aria-live="polite"></div>
-      <div class="panel-foot"><span>Dữ liệu chỉ lưu trong bộ nhớ của trang này</span><span id="result-count">—</span></div>
+      <div class="panel-foot"><span>Dữ liệu được lưu trên Supabase Cloud</span><span id="result-count">—</span></div>
     </section>
 
-    <aside class="learning-tools" aria-label="Công cụ học tập">
-      <div class="learning-copy"><span aria-hidden="true">ⓘ</span><div><strong>Công cụ học tập</strong><small>Thử khôi phục dữ liệu mẫu hoặc xem cách giao diện xử lý lỗi mạng.</small></div></div>
+    <aside class="learning-tools" aria-label="Khu vực thực hành">
+      <div class="learning-copy"><span aria-hidden="true">ⓘ</span><div><strong>Khu vực thực hành</strong><small>Thử khôi phục dữ liệu mẫu hoặc kiểm tra cách giao diện xử lý lỗi mạng.</small></div></div>
       <div class="learning-actions">
         <label class="switch-label"><input class="switch" id="network-toggle" type="checkbox"><span>Mô phỏng lỗi mạng</span></label>
         <button class="secondary" id="reset-button" type="button">↻ Đặt lại dữ liệu mẫu</button>
       </div>
     </aside>
-    <p class="footer-note">Đây là ứng dụng giả lập — không gửi hay lưu dữ liệu lên máy chủ.</p>
+    <p class="footer-note">Dữ liệu được lưu trên Supabase Cloud. Chỉ dùng thông tin phù hợp với quyền truy cập của ứng dụng.</p>
   </main>
 
   <div class="modal-backdrop" id="modal-backdrop" hidden>
@@ -357,119 +359,143 @@
   <script>
     "use strict";
 
-    // Backend giả lập: dữ liệu chỉ tồn tại trong bộ nhớ của trang.
-    const MockAPI = (() => {
+    const SUPABASE_URL = "https://fuwwmcsygvtlyjzfgwdb.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_Y8rYkbwt7XIlS8AHdOUVlA_b5cjFzdR";
+    const supabaseClient = window.supabase && typeof window.supabase.createClient === "function"
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
+    const SupabaseAPI = (() => {
+      const TABLE = "yeu_cau_tu_van";
       const sampleRecords = [
-        { id: 1, ten: "Nguyễn Minh Anh", email: "minhanh@example.com", nhu_cau: "Tôi muốn tìm hiểu gói tư vấn chiến lược thương hiệu cho cửa hàng mới.", trang_thai: "moi", tao_luc: "2025-03-18T08:30:00.000Z" },
-        { id: 2, ten: "Trần Hoàng Nam", email: "hoangnam@example.com", nhu_cau: "Xin tư vấn cách xây dựng kế hoạch nội dung trên mạng xã hội.", trang_thai: "dang_xu_ly", tao_luc: "2025-03-17T14:15:00.000Z" },
-        { id: 3, ten: "Lê Thu Hà", email: "thuha@example.com", nhu_cau: "Tôi cần hỗ trợ lên kế hoạch marketing cho sản phẩm mới.", trang_thai: "hoan_thanh", tao_luc: "2025-03-16T10:00:00.000Z" },
-        { id: 4, ten: "Phạm Quốc Bảo", email: "quocbao@example.com", nhu_cau: "Muốn trao đổi về thiết kế trải nghiệm cho trang bán hàng.", trang_thai: "moi", tao_luc: "2025-03-15T16:45:00.000Z" },
-        { id: 5, ten: "Võ Ngọc Linh", email: "ngoclinh@example.com", nhu_cau: "Cần tư vấn cách phân tích khách hàng và cải thiện tỷ lệ chuyển đổi.", trang_thai: "dang_xu_ly", tao_luc: "2025-03-14T09:20:00.000Z" }
+        { ten: "Nguyễn Minh Anh", email: "minhanh@example.com", nhu_cau: "Tôi muốn tìm hiểu gói tư vấn chiến lược thương hiệu cho cửa hàng mới.", trang_thai: "Mới", tao_luc: "2025-03-18T08:30:00.000Z" },
+        { ten: "Trần Hoàng Nam", email: "hoangnam@example.com", nhu_cau: "Xin tư vấn cách xây dựng kế hoạch nội dung trên mạng xã hội.", trang_thai: "Đang xử lý", tao_luc: "2025-03-17T14:15:00.000Z" },
+        { ten: "Lê Thu Hà", email: "thuha@example.com", nhu_cau: "Tôi cần hỗ trợ lên kế hoạch marketing cho sản phẩm mới.", trang_thai: "Hoàn thành", tao_luc: "2025-03-16T10:00:00.000Z" },
+        { ten: "Phạm Quốc Bảo", email: "quocbao@example.com", nhu_cau: "Muốn trao đổi về thiết kế trải nghiệm cho trang bán hàng.", trang_thai: "Mới", tao_luc: "2025-03-15T16:45:00.000Z" },
+        { ten: "Võ Ngọc Linh", email: "ngoclinh@example.com", nhu_cau: "Cần tư vấn cách phân tích khách hàng và cải thiện tỷ lệ chuyển đổi.", trang_thai: "Đang xử lý", tao_luc: "2025-03-14T09:20:00.000Z" }
       ];
-      let records = clone(sampleRecords);
-      let nextId = 6;
+      const allowedStatuses = ["Mới", "Đang xử lý", "Hoàn thành", "Đã hủy"];
       let simulateNetworkError = false;
 
-      function clone(value) {
-        return JSON.parse(JSON.stringify(value));
+      function response(status, data, message = "") {
+        return { status, data, message };
       }
 
-      function response(status, data) {
-        return { status, data };
+      function databaseError(error, fallbackMessage) {
+        const status = error && (error.status === 404 || error.code === "PGRST116") ? 404 : 400;
+        return response(status, null, error && error.message ? error.message : fallbackMessage);
       }
 
       async function request(work) {
-        await new Promise(resolve => setTimeout(resolve, 800));
         if (simulateNetworkError) {
-          throw new Error("Không thể kết nối đến máy chủ giả lập. Hãy kiểm tra công tắc lỗi mạng và thử lại.");
+          throw new Error("Lỗi mạng đang được mô phỏng. Tắt công tắc rồi thử lại.");
+        }
+        if (!supabaseClient) {
+          throw new Error("Không tải được thư viện Supabase. Kiểm tra kết nối mạng rồi tải lại trang.");
         }
         return work();
       }
 
-      function setNetworkError(enabled) {
-        simulateNetworkError = enabled;
-      }
+      function validateFields(values, isPartial = false) {
+        if (!values || typeof values !== "object") return { error: "Dữ liệu gửi lên không hợp lệ." };
+        const allowedFields = ["ten", "email", "nhu_cau", "trang_thai"];
+        const keys = Object.keys(values);
+        if (isPartial && (keys.length === 0 || keys.some(key => !allowedFields.includes(key)))) {
+          return { error: "Dữ liệu cập nhật không hợp lệ." };
+        }
 
-      function reset() {
-        records = clone(sampleRecords);
-        nextId = 6;
+        const patch = {};
+        for (const field of ["ten", "email", "nhu_cau"]) {
+          if (!Object.hasOwn(values, field) && isPartial) continue;
+          const value = typeof values[field] === "string" ? values[field].trim() : "";
+          if (!value) return { error: field === "nhu_cau" ? "Nhu cầu tư vấn không được để trống." : `${field === "ten" ? "Tên" : "Email"} không được để trống.` };
+          if (field === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+            return { error: "Email không hợp lệ." };
+          }
+          patch[field] = value;
+        }
+
+        if (Object.hasOwn(values, "trang_thai")) {
+          if (!allowedStatuses.includes(values.trang_thai)) return { error: "Trạng thái không hợp lệ." };
+          patch.trang_thai = values.trang_thai;
+        } else if (!isPartial) {
+          patch.trang_thai = "Mới";
+        }
+
+        return { patch };
       }
 
       return {
-        setNetworkError,
-        reset,
-        list(query = "") {
-          return request(() => {
-            const needle = query.trim().toLocaleLowerCase("vi");
-            const result = records.filter(record =>
-              record.ten.toLocaleLowerCase("vi").includes(needle) ||
-              record.email.toLocaleLowerCase("vi").includes(needle)
-            );
-            return response(200, clone(result));
+        setNetworkError(enabled) {
+          simulateNetworkError = enabled;
+        },
+        async list(searchText = "") {
+          return request(async () => {
+            let query = supabaseClient.from(TABLE).select("*").order("tao_luc", { ascending: false });
+            const search = String(searchText).trim();
+            if (search) {
+              const escaped = search.replace(/[\\%_"]/g, "\\$&");
+              const pattern = `%${escaped}%`;
+              query = query.or(`ten.ilike."${pattern}",email.ilike."${pattern}"`);
+            }
+            const { data, error } = await query;
+            if (error) return databaseError(error, "Không thể tải danh sách yêu cầu.");
+            return response(200, data, "Đã tải danh sách yêu cầu.");
           });
         },
-        get(id) {
-          return request(() => {
-            const record = records.find(item => item.id === Number(id));
-            return record ? response(200, clone(record)) : response(404, { message: "Không tìm thấy yêu cầu." });
+        async get(id) {
+          return request(async () => {
+            const { data, error } = await supabaseClient.from(TABLE).select("*").eq("id", String(id)).maybeSingle();
+            if (error) return databaseError(error, "Không thể tải chi tiết yêu cầu.");
+            if (!data) return response(404, null, "Không tìm thấy yêu cầu.");
+            return response(200, data, "Đã tải chi tiết yêu cầu.");
           });
         },
-        create(input) {
-          return request(() => {
-            const ten = typeof input.ten === "string" ? input.ten.trim() : "";
-            const email = typeof input.email === "string" ? input.email.trim() : "";
-            const nhu_cau = typeof input.nhu_cau === "string" ? input.nhu_cau.trim() : "";
-            if (!ten || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !nhu_cau) {
-              return response(400, { message: "Vui lòng nhập tên, email hợp lệ và nhu cầu tư vấn." });
-            }
-            const record = { id: nextId++, ten, email, nhu_cau, trang_thai: "moi", tao_luc: new Date().toISOString() };
-            records.unshift(record);
-            return response(201, clone(record));
+        async create(values) {
+          return request(async () => {
+            const validation = validateFields(values);
+            if (validation.error) return response(400, null, validation.error);
+            const newRecord = { ...validation.patch, tao_luc: new Date().toISOString() };
+            const { data, error } = await supabaseClient.from(TABLE).insert(newRecord).select("*").single();
+            if (error) return databaseError(error, "Không thể tạo yêu cầu.");
+            return response(201, data, "Đã tạo yêu cầu.");
           });
         },
-        update(id, changes) {
-          return request(() => {
-            const record = records.find(item => item.id === Number(id));
-            if (!record) return response(404, { message: "Không tìm thấy yêu cầu." });
-            const allowed = ["ten", "email", "nhu_cau", "trang_thai"];
-            const keys = Object.keys(changes);
-            if (keys.length === 0 || keys.some(key => !allowed.includes(key))) {
-              return response(400, { message: "Dữ liệu cập nhật không hợp lệ." });
-            }
-            const patch = {};
-            if (Object.hasOwn(changes, "ten")) {
-              if (typeof changes.ten !== "string" || !changes.ten.trim()) return response(400, { message: "Tên không được để trống." });
-              patch.ten = changes.ten.trim();
-            }
-            if (Object.hasOwn(changes, "email")) {
-              if (typeof changes.email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(changes.email.trim())) return response(400, { message: "Email không hợp lệ." });
-              patch.email = changes.email.trim();
-            }
-            if (Object.hasOwn(changes, "nhu_cau")) {
-              if (typeof changes.nhu_cau !== "string" || !changes.nhu_cau.trim()) return response(400, { message: "Nhu cầu tư vấn không được để trống." });
-              patch.nhu_cau = changes.nhu_cau.trim();
-            }
-            if (Object.hasOwn(changes, "trang_thai")) {
-              if (!["moi", "dang_xu_ly", "hoan_thanh"].includes(changes.trang_thai)) return response(400, { message: "Trạng thái không hợp lệ." });
-              patch.trang_thai = changes.trang_thai;
-            }
-            Object.assign(record, patch);
-            return response(200, clone(record));
+        async update(id, changes) {
+          return request(async () => {
+            const validation = validateFields(changes, true);
+            if (validation.error) return response(400, null, validation.error);
+            const { data, error } = await supabaseClient.from(TABLE).update(validation.patch).eq("id", String(id)).select("*").maybeSingle();
+            if (error) return databaseError(error, "Không thể cập nhật yêu cầu.");
+            if (!data) return response(404, null, "Không tìm thấy yêu cầu.");
+            return response(200, data, "Đã cập nhật yêu cầu.");
           });
         },
-        remove(id) {
-          return request(() => {
-            const index = records.findIndex(item => item.id === Number(id));
-            if (index < 0) return response(404, { message: "Không tìm thấy yêu cầu." });
-            const [removed] = records.splice(index, 1);
-            return response(200, clone(removed));
+        async remove(id) {
+          return request(async () => {
+            const { data, error } = await supabaseClient.from(TABLE).delete().eq("id", String(id)).select("*").maybeSingle();
+            if (error) return databaseError(error, "Không thể xóa yêu cầu.");
+            if (!data) return response(404, null, "Không tìm thấy yêu cầu.");
+            return response(200, data, "Đã xóa yêu cầu.");
+          });
+        },
+        async reset() {
+          return request(async () => {
+            const { error: deleteError } = await supabaseClient.from(TABLE).delete().not("id", "is", null);
+            if (deleteError) return databaseError(deleteError, "Không thể xóa dữ liệu hiện có.");
+
+            const { data, error: insertError } = await supabaseClient.from(TABLE).insert(sampleRecords).select("*");
+            if (insertError) {
+              return response(400, null, `Dữ liệu cũ đã được xóa nhưng không thể nạp lại mẫu: ${insertError.message || "lỗi không xác định."}`);
+            }
+            return response(200, data, "Đã đặt lại 5 yêu cầu mẫu.");
           });
         }
       };
     })();
 
-    const STATUS_LABELS = { moi: "Mới", dang_xu_ly: "Đang xử lý", hoan_thanh: "Hoàn thành" };
-    const STATUS_CLASSES = { moi: "status-new", dang_xu_ly: "status-progress", hoan_thanh: "status-done" };
+    const STATUS_LABELS = { "Mới": "Mới", "Đang xử lý": "Đang xử lý", "Hoàn thành": "Hoàn thành", "Đã hủy": "Đã hủy" };
+    const STATUS_CLASSES = { "Mới": "status-new", "Đang xử lý": "status-progress", "Hoàn thành": "status-done", "Đã hủy": "status-cancelled" };
     const elements = {
       content: document.getElementById("list-content"),
       total: document.getElementById("total-count"),
@@ -546,7 +572,7 @@
         <tr>
           <td><div class="person"><span class="avatar" aria-hidden="true">${escapeHTML(initials(record.ten))}</span><div><span class="person-name">${escapeHTML(record.ten)}</span><span class="person-email">${escapeHTML(record.email)}</span></div></div></td>
           <td class="need-cell" title="${escapeHTML(record.nhu_cau)}">${escapeHTML(record.nhu_cau)}</td>
-          <td><span class="status ${STATUS_CLASSES[record.trang_thai]}">${STATUS_LABELS[record.trang_thai]}</span></td>
+          <td><span class="status ${Object.hasOwn(STATUS_CLASSES, record.trang_thai) ? STATUS_CLASSES[record.trang_thai] : ""}">${escapeHTML(STATUS_LABELS[record.trang_thai] || record.trang_thai || "Không rõ")}</span></td>
           <td class="date-cell">${formatDate(record.tao_luc)}</td>
           <td><div class="row-actions">
             <button class="icon-button" type="button" data-action="view" data-id="${record.id}" aria-label="Xem ${escapeHTML(record.ten)}" title="Xem chi tiết">⌕</button>
@@ -561,7 +587,7 @@
         </table></div>`;
       elements.result.textContent = `${records.length} yêu cầu`;
       elements.content.querySelectorAll("[data-action]").forEach(button => {
-        button.addEventListener("click", () => handleRowAction(button.dataset.action, Number(button.dataset.id)));
+        button.addEventListener("click", () => handleRowAction(button.dataset.action, button.dataset.id));
       });
     }
 
@@ -569,9 +595,9 @@
       const requestId = ++listRequest;
       renderLoading();
       try {
-        const result = await MockAPI.list(activeQuery);
+        const result = await SupabaseAPI.list(activeQuery);
         if (requestId !== listRequest) return;
-        if (result.status !== 200) throw new Error(result.data.message || "Không thể tải danh sách.");
+        if (result.status !== 200) throw new Error(result.message || "Không thể tải danh sách.");
         renderList(result.data);
       } catch (error) {
         if (requestId === listRequest) renderError(error);
@@ -580,11 +606,11 @@
 
     async function loadStats() {
       try {
-        const result = await MockAPI.list("");
-        if (result.status !== 200) throw new Error(result.data.message || "Không thể tải thống kê.");
+        const result = await SupabaseAPI.list("");
+        if (result.status !== 200) throw new Error(result.message || "Không thể tải thống kê.");
         elements.total.textContent = result.data.length;
-        elements.fresh.textContent = result.data.filter(record => record.trang_thai === "moi").length;
-        elements.done.textContent = result.data.filter(record => record.trang_thai === "hoan_thanh").length;
+        elements.fresh.textContent = result.data.filter(record => record.trang_thai === "Mới").length;
+        elements.done.textContent = result.data.filter(record => record.trang_thai === "Hoàn thành").length;
       } catch (error) {
         elements.total.textContent = "—";
         elements.fresh.textContent = "—";
@@ -618,14 +644,14 @@
 
     async function showDetails(id) {
       try {
-        const result = await MockAPI.get(id);
-        if (result.status !== 200) throw new Error(result.data.message || "Không thể tải chi tiết.");
+        const result = await SupabaseAPI.get(id);
+        if (result.status !== 200) throw new Error(result.message || "Không thể tải chi tiết.");
         const record = result.data;
         openModal("Chi tiết yêu cầu", "Thông tin liên hệ và nội dung tư vấn.", `
           <div class="detail-grid">
             <div class="detail-item"><span class="detail-label">Họ và tên</span><div class="detail-value">${escapeHTML(record.ten)}</div></div>
             <div class="detail-item"><span class="detail-label">Email</span><div class="detail-value">${escapeHTML(record.email)}</div></div>
-            <div class="detail-item"><span class="detail-label">Trạng thái</span><div class="detail-value"><span class="status ${STATUS_CLASSES[record.trang_thai]}">${STATUS_LABELS[record.trang_thai]}</span></div></div>
+            <div class="detail-item"><span class="detail-label">Trạng thái</span><div class="detail-value"><span class="status ${Object.hasOwn(STATUS_CLASSES, record.trang_thai) ? STATUS_CLASSES[record.trang_thai] : ""}">${escapeHTML(STATUS_LABELS[record.trang_thai] || record.trang_thai || "Không rõ")}</span></div></div>
             <div class="detail-item"><span class="detail-label">Ngày tạo</span><div class="detail-value">${formatDate(record.tao_luc)}</div></div>
             <div class="detail-item wide"><span class="detail-label">Nhu cầu tư vấn</span><div class="detail-value">${escapeHTML(record.nhu_cau)}</div></div>
           </div>
@@ -678,9 +704,9 @@
         submit.textContent = "Đang lưu...";
         errorBox.hidden = true;
         try {
-          const result = record ? await MockAPI.update(record.id, changes) : await MockAPI.create(changes);
+          const result = record ? await SupabaseAPI.update(record.id, changes) : await SupabaseAPI.create(changes);
           if (result.status !== (record ? 200 : 201)) {
-            errorBox.textContent = result.data.message || "Dữ liệu chưa hợp lệ.";
+            errorBox.textContent = result.message || "Dữ liệu chưa hợp lệ.";
             errorBox.hidden = false;
             return;
           }
@@ -706,8 +732,8 @@
       const approved = window.confirm(`Bạn có chắc muốn xóa yêu cầu của ${record.ten}? Thao tác này không thể hoàn tác.`);
       if (!approved) return;
       try {
-        const result = await MockAPI.remove(record.id);
-        if (result.status !== 200) throw new Error(result.data.message || "Không thể xóa yêu cầu.");
+        const result = await SupabaseAPI.remove(record.id);
+        if (result.status !== 200) throw new Error(result.message || "Không thể xóa yêu cầu.");
         closeModal();
         showToast("Đã xóa yêu cầu.");
         refreshData();
@@ -719,14 +745,14 @@
     function handleRowAction(action, id) {
       if (action === "view") showDetails(id);
       if (action === "edit") {
-        MockAPI.get(id).then(result => {
-          if (result.status !== 200) throw new Error(result.data.message || "Không thể tải yêu cầu.");
+        SupabaseAPI.get(id).then(result => {
+          if (result.status !== 200) throw new Error(result.message || "Không thể tải yêu cầu.");
           editRecord(result.data);
         }).catch(error => showToast(error.message, true));
       }
       if (action === "delete") {
-        MockAPI.get(id).then(result => {
-          if (result.status !== 200) throw new Error(result.data.message || "Không thể tải yêu cầu.");
+        SupabaseAPI.get(id).then(result => {
+          if (result.status !== 200) throw new Error(result.message || "Không thể tải yêu cầu.");
           deleteRecord(result.data);
         }).catch(error => showToast(error.message, true));
       }
@@ -745,7 +771,7 @@
       loadList();
     });
     document.getElementById("network-toggle").addEventListener("change", event => {
-      MockAPI.setNetworkError(event.target.checked);
+      SupabaseAPI.setNetworkError(event.target.checked);
       if (event.target.checked) {
         showToast("Đã bật mô phỏng lỗi mạng.");
       } else {
@@ -754,16 +780,19 @@
       refreshData();
     });
     document.getElementById("reset-button").addEventListener("click", async event => {
+      const approved = window.confirm("Thao tác này sẽ xóa TẤT CẢ yêu cầu trong bảng yeu_cau_tu_van và thay bằng 5 bản ghi mẫu. Bạn có chắc chắn muốn tiếp tục?");
+      if (!approved) return;
       const button = event.currentTarget;
       button.disabled = true;
       try {
-        MockAPI.setNetworkError(false);
-        document.getElementById("network-toggle").checked = false;
-        MockAPI.reset();
+        const result = await SupabaseAPI.reset();
+        if (result.status !== 200) throw new Error(result.message || "Không thể đặt lại dữ liệu mẫu.");
         activeQuery = "";
         elements.search.value = "";
         refreshData();
-        showToast("Dữ liệu mẫu đã được khôi phục.");
+        showToast(result.message || "Dữ liệu mẫu đã được khôi phục.");
+      } catch (error) {
+        showToast(error.message || "Không thể đặt lại dữ liệu mẫu.", true);
       } finally {
         button.disabled = false;
       }

@@ -1,36 +1,25 @@
 # Hướng dẫn nhanh: Dashboard tư vấn
 
-## 1. Các phần trong `dashboard.html`
+## Các phần trong `dashboard.html`
 
-- **HTML**: tạo cấu trúc giao diện như tiêu đề, thống kê, danh sách và biểu mẫu.
-- **CSS**: định dạng màu sắc, bố cục và cách hiển thị trên máy tính, máy tính bảng, điện thoại.
-- **JavaScript**: gồm `MockAPI` giả lập backend và các hàm điều khiển giao diện.
+- **HTML** tạo cấu trúc trang; **CSS** định dạng giao diện và hỗ trợ máy tính, máy tính bảng, điện thoại.
+- **JavaScript** xử lý tương tác và cung cấp `SupabaseAPI` để đọc/ghi bảng `yeu_cau_tu_van`.
+- Supabase JS v2 được tải từ CDN. Trình duyệt kết nối bằng URL project và publishable key; dữ liệu lưu trên Supabase, không chỉ trong bộ nhớ của trang.
+- Cột `id` cần được cấu hình tự tăng/tự sinh để thao tác tạo và nạp dữ liệu mẫu có thể bỏ qua giá trị ID.
 
-Giao diện gọi `MockAPI` để thao tác dữ liệu:
+## Các hàm dữ liệu
 
-- `list()` lấy danh sách và tìm kiếm; `get(id)` lấy một yêu cầu.
-- `create(data)` tạo mới; `update(id, changes)` sửa; `remove(id)` xóa.
-- `reset()` khôi phục dữ liệu mẫu; `setNetworkError()` bật hoặc tắt lỗi mạng giả lập.
+- `list(searchText)`: lấy danh sách mới nhất trước; tìm kiếm trong tên hoặc email.
+- `get(id)`: lấy một yêu cầu theo mã.
+- `create(values)`: kiểm tra dữ liệu rồi thêm yêu cầu mới.
+- `update(id, changes)`: kiểm tra và cập nhật những trường được gửi.
+- `remove(id)`: xóa yêu cầu theo mã.
+- `reset()`: xóa các yêu cầu trong bảng rồi thêm lại 5 bản ghi mẫu. Nút đặt lại có hộp xác nhận.
 
-Tất cả chỉ chạy trong trình duyệt, không kết nối máy chủ.
+Các kết quả giữ dạng `{ status, data, message }`: **200** thành công, **201** tạo mới, **400** dữ liệu/lỗi yêu cầu không hợp lệ, **404** không tìm thấy. Công tắc mô phỏng lỗi mạng chủ động làm thao tác thất bại để kiểm tra giao diện.
 
-## 2. Ý nghĩa mã trạng thái
+## Lưu ý bảo mật
 
-- **200**: thao tác thành công, chẳng hạn xem, sửa hoặc xóa yêu cầu.
-- **201**: đã tạo yêu cầu mới thành công.
-- **400**: dữ liệu không hợp lệ, ví dụ email sai định dạng.
-- **404**: không tìm thấy yêu cầu có mã được hỏi.
+Publishable key được đặt ở giao diện trình duyệt nên người dùng có thể xem được; không đặt `service_role` key tại đây. Vì vai trò `anon` hiện có quyền SELECT, INSERT, UPDATE, DELETE, bất kỳ ai truy cập ứng dụng đều có thể thao tác dữ liệu theo chính sách RLS. Chỉ dùng quyền này với dữ liệu phù hợp và không nhạy cảm; không chia sẻ trang công khai nếu chưa giới hạn quyền truy cập.
 
-## 3. Luồng tạo yêu cầu
-
-1. Bấm **Tạo yêu cầu mới** để mở biểu mẫu.
-2. Khi gửi, JavaScript đọc tên, email và nhu cầu tư vấn; nút tạm khóa để tránh gửi lặp.
-3. Giao diện gọi `MockAPI.create()`. API giả lập chờ khoảng 0,8 giây rồi kiểm tra dữ liệu.
-4. Nếu dữ liệu sai, trả **400** và hiện lỗi. Nếu hợp lệ, thêm yêu cầu vào đầu danh sách và trả **201**.
-5. Giao diện đóng biểu mẫu, báo thành công, tải lại danh sách và thống kê.
-
-Khi sửa, giao diện gọi `update()` thay vì `create()`.
-
-## 4. Vì sao tải lại trang làm mất thay đổi?
-
-Dữ liệu chỉ nằm trong biến `records` ở bộ nhớ tạm. Khi nhấn **F5**, JavaScript chạy lại và nạp 5 bản ghi mẫu ban đầu. Vì không dùng máy chủ, cơ sở dữ liệu hay `localStorage`, yêu cầu thêm hoặc sửa trước đó sẽ không được giữ lại.
+Nút **Đặt lại dữ liệu mẫu** xóa dữ liệu hiện có trong bảng trước khi nạp lại mẫu. Nếu thao tác nạp mẫu thất bại sau khi xóa, cần kiểm tra bảng Supabase và chạy lại sau khi khắc phục lỗi.
