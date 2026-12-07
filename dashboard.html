@@ -360,9 +360,15 @@
     "use strict";
 
     const SUPABASE_URL = "https://fuwwmcsygvtlyjzfgwdb.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_Y8rYkbwt7XIlS8AHdOUVlA_b5cjFzdR";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Y8rYkbwt7XIlS8AHdOUVlA_b5cjFzdR";
     const supabaseClient = window.supabase && typeof window.supabase.createClient === "function"
-      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false
+        }
+      })
       : null;
 
     const SupabaseAPI = (() => {
@@ -383,7 +389,9 @@
 
       function databaseError(error, fallbackMessage) {
         const status = error && (error.status === 404 || error.code === "PGRST116") ? 404 : 400;
-        return response(status, null, error && error.message ? error.message : fallbackMessage);
+        const detail = error && error.message ? error.message : fallbackMessage;
+        const httpStatus = error && error.status ? `Supabase HTTP ${error.status}: ` : "";
+        return response(status, null, `${httpStatus}${detail}`);
       }
 
       async function request(work) {
